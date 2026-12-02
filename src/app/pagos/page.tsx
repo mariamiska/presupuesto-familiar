@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react'
+import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2, Search, ListChecks } from 'lucide-react'
 import { MESES, formatGsCompleto } from '@/lib/supabase'
 import { aplicarPresupuestos } from '@/lib/presupuesto'
 
@@ -35,6 +35,7 @@ export default function PagosPage() {
   const [borrador, setBorrador] = useState('')
   const [editParcial, setEditParcial] = useState<string | null>(null)
   const [parcial, setParcial] = useState('')
+  const [seleccion, setSeleccion] = useState<Set<string> | null>(null)
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -92,6 +93,32 @@ export default function PagosPage() {
       x.id === p.id ? { ...x, pagado_monto: previo.monto, pagado: previo.pagado } : x))
   }
 
+  // Marcar varios de una vez: un solo viaje por fila, pero todas en paralelo.
+  async function marcarSeleccion(valor: boolean) {
+    const ids = Array.from(seleccion ?? [])
+    if (!ids.length) return
+    setGuardando('varios')
+    const antes = pagos
+    setPagos(prev => prev.map(x =>
+      ids.includes(x.id) ? { ...x, pagado: valor, pagado_monto: valor ? x.monto : 0 } : x))
+    const res = await Promise.all(ids.map(id => fetch(`/api/gastos/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pagado: valor }),
+    })))
+    if (res.some(r => !r.ok)) setPagos(antes)
+    setGuardando(null)
+    setSeleccion(new Set())
+  }
+
+  function alternarSel(id: string) {
+    setSeleccion(prev => {
+      const s = new Set(prev ?? [])
+      if (s.has(id)) s.delete(id); else s.add(id)
+      return s
+    })
+  }
+
   function mover(d: number) {
     const m = mes + d
     if (m < 1) { setMes(12); setAnio(anio - 1) }
@@ -134,6 +161,10 @@ export default function PagosPage() {
           <button onClick={() => mover(-1)} aria-label="Mes anterior" className="chip"><ChevronLeft size={16}/></button>
           <span className="text-sm font-semibold px-2 whitespace-nowrap">{MESES[mes - 1]} {anio}</span>
           <button onClick={() => mover(1)} aria-label="Mes siguiente" className="chip"><ChevronRight size={16}/></button>
+          <button onClick={() => setSeleccion(seleccion ? null : new Set())}
+            aria-pressed={!!seleccion} title="Marcar varios"
+            aria-label={seleccion ? 'Salir de marcar varios' : 'Marcar varios pagos'}
+            className={seleccion ? 'chip chip-on' : 'chip'}><ListChecks size={16}/></button>
         </div>
       </div>
 
@@ -193,6 +224,7 @@ export default function PagosPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--border)] text-[var(--text-3)] text-xs">
+                {seleccion && <th className="px-3 py-2.5 w-10"></th>}
                 <th className="text-left font-medium px-3 py-2.5 w-12">Día</th>
                 <th className="text-left font-medium px-3 py-2.5">Concepto</th>
                 <th className="text-left font-medium px-3 py-2.5 hidden sm:table-cell">Quién</th>
@@ -208,6 +240,13 @@ export default function PagosPage() {
                 return (
                   <tr key={p.id}
                     className={`border-b border-[var(--border-soft)] last:border-0 ${p.pagado ? 'opacity-55' : ''}`}>
+                    {seleccion && (
+                      <td className="px-3 py-2.5">
+                        <input type="checkbox" checked={seleccion.has(p.id)}
+                          onChange={() => alternarSel(p.id)} className="w-4 h-4"
+                          aria-label={`Seleccionar ${p.descripcion}`}/>
+                      </td>
+                    )}
                     <td className="px-3 py-2.5 text-[var(--text-3)] tabular-nums">{p.fecha.slice(8, 10)}</td>
                     <td className="px-3 py-2.5">
                       <span className={p.pagado ? 'line-through' : 'font-medium'}>
@@ -302,6 +341,26 @@ export default function PagosPage() {
           </table>
         )}
       </div>
+
+      {seleccion && (
+        <div className="card-pad flex flex-wrap items-center justify-between gap-3 sticky bottom-20 md:bottom-4 z-10">
+          <div className="flex items-center gap-2 text-sm">
+            <button onClick={() => setSeleccion(new Set(orden.map(p => p.id)))} className="chip">Todos</button>
+            <button onClick={() => setSeleccion(new Set(orden.filter(p => !p.pagado).map(p => p.id)))}
+              className="chip">Los que faltan</button>
+            <span className="text-[var(--text-3)]">{seleccion.size} elegidos</span>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => marcarSeleccion(false)} disabled={!seleccion.size || guardando === 'varios'}
+              className="btn btn-ghost">Desmarcar</button>
+            <button onClick={() => marcarSeleccion(true)} disabled={!seleccion.size || guardando === 'varios'}
+              className="btn btn-ok">
+              {guardando === 'varios' ? <Loader2 size={16} className="animate-spin"/> : <CheckCircle2 size={16}/>}
+              Marcar pagados
+            </button>
+          </div>
+        </div>
+      )}
 
       {enTarjeta.length > 0 && (
         <div className="card-pad">
