@@ -18,6 +18,8 @@ type Pago = {
   cuotas_total?: number | null
   personas?: { nombre: string; color: string }
   categorias?: { nombre: string; color: string; icono: string }
+  tarjeta_id?: string | null
+  tarjetas?: { nombre: string; banco: string }
 }
 
 export default function PagosPage() {
@@ -60,20 +62,29 @@ export default function PagosPage() {
     else setMes(m)
   }
 
+  // Un consumo cargado a una tarjeta no sale de la cuenta este mes: se paga cuando
+  // se paga la tarjeta. Si contara acá, estaría dos veces (el consumo y el pago).
+  const esPagoDeTarjeta = (p: Pago) =>
+    p.categorias?.nombre === 'Pago Tarjeta' || p.categorias?.nombre === 'Tarjeta de Crédito'
+  const vaATarjeta = (p: Pago) => !!p.tarjeta_id && !esPagoDeTarjeta(p)
+  const enCuenta = pagos.filter(p => !vaATarjeta(p))
+  const enTarjeta = pagos.filter(vaATarjeta)
+
   const sinTildes = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const q = sinTildes(busca.trim())
-  const orden = [...pagos]
+  const orden = [...enCuenta]
     .filter(p => !q || sinTildes(`${p.descripcion ?? ''} ${p.personas?.nombre ?? ''}`).includes(q))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
   // Los "Aprox" son un techo: lo real que se gastó en su categoría los consume.
-  const { consumo, total } = aplicarPresupuestos(pagos)
-  const pagado = pagos.filter(p => p.pagado).reduce((s, p) => s + p.monto, 0)
+  const { consumo, total } = aplicarPresupuestos(enCuenta)
+  const pagado = enCuenta.filter(p => p.pagado).reduce((s, p) => s + p.monto, 0)
   const pendiente = total - pagado
   const pct = total > 0 ? (pagado / total) * 100 : 0
   const hoyISO = new Date().toISOString().split('T')[0]
-  const nPagados = pagos.filter(p => p.pagado).length
-  const nFaltan = pagos.length - nPagados
-  const nVencidos = pagos.filter(p => !p.pagado && !p.es_presupuesto && p.fecha < hoyISO).length
+  const nPagados = enCuenta.filter(p => p.pagado).length
+  const nFaltan = enCuenta.length - nPagados
+  const nVencidos = enCuenta.filter(p => !p.pagado && !p.es_presupuesto && p.fecha < hoyISO).length
+  const totalTarjeta = enTarjeta.reduce((s, p) => s + p.monto, 0)
 
   return (
     <div className="space-y-4 max-w-4xl">
@@ -94,7 +105,7 @@ export default function PagosPage() {
           <div>
             <p className="text-xs text-[var(--text-3)]">Total del mes</p>
             <p className="text-lg font-bold">{formatGsCompleto(total)}</p>
-            <p className="text-xs text-[var(--text-3)] mt-0.5">{pagos.length} pagos</p>
+            <p className="text-xs text-[var(--text-3)] mt-0.5">{enCuenta.length} pagos</p>
           </div>
           <div>
             <p className="text-xs text-[var(--text-3)]">Pagado</p>
@@ -116,7 +127,7 @@ export default function PagosPage() {
             style={{ width: `${pct}%`, background: 'var(--ok)' }}/>
         </div>
         <p className="text-xs text-[var(--text-3)] text-center">
-          {nPagados} de {pagos.length} pagos · {pct.toFixed(0)}%
+          {nPagados} de {enCuenta.length} pagos · {pct.toFixed(0)}%
         </p>
       </div>
 
@@ -127,7 +138,7 @@ export default function PagosPage() {
           className="input pl-9"/>
         {q && (
           <p className="text-xs text-[var(--text-3)] mt-1.5 px-1">
-            {orden.length} de {pagos.length} pagos · {formatGsCompleto(orden.reduce((s, p) => s + p.monto, 0))}
+            {orden.length} de {enCuenta.length} pagos · {formatGsCompleto(orden.reduce((s, p) => s + p.monto, 0))}
           </p>
         )}
       </div>
@@ -215,6 +226,35 @@ export default function PagosPage() {
           </table>
         )}
       </div>
+
+      {enTarjeta.length > 0 && (
+        <div className="card-pad">
+          <div className="flex items-baseline justify-between gap-3 mb-2">
+            <h3 className="text-sm font-semibold text-[var(--text-1)]">Cargado a tarjetas</h3>
+            <span className="text-sm font-bold tabular-nums">{formatGsCompleto(totalTarjeta)}</span>
+          </div>
+          <p className="text-xs text-[var(--text-3)] mb-3">
+            No sale de la cuenta este mes: se paga cuando se paga cada tarjeta.
+          </p>
+          <ul className="space-y-1.5">
+            {[...enTarjeta].sort((a, b) => a.fecha.localeCompare(b.fecha)).map(p => (
+              <li key={p.id} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate">
+                  <span className="text-[var(--text-3)] tabular-nums mr-2">{p.fecha.slice(8, 10)}</span>
+                  {p.categorias?.icono} {p.descripcion ?? '—'}
+                  {p.cuotas_total ? (
+                    <span className="text-xs text-[var(--text-3)] ml-1.5">{p.cuota_num}/{p.cuotas_total}</span>
+                  ) : null}
+                </span>
+                <span className="text-xs text-[var(--text-3)] whitespace-nowrap">
+                  {p.tarjetas?.banco} {p.tarjetas?.nombre}
+                </span>
+                <span className="tabular-nums whitespace-nowrap">{formatGsCompleto(p.monto)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
