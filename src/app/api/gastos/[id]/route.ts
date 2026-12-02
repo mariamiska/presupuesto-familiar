@@ -111,11 +111,34 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     // Marcar/desmarcar como pagado desde la planilla de pagos
     if (typeof body.pagado === 'boolean') {
+      const { data: g } = await db.from('gastos').select('monto').eq('id', params.id).single()
       const { data, error } = await db
         .from('gastos')
-        .update({ pagado: body.pagado, pagado_at: body.pagado ? new Date().toISOString() : null })
+        .update({
+          pagado: body.pagado,
+          pagado_monto: body.pagado ? (g?.monto ?? 0) : 0,
+          pagado_at: body.pagado ? new Date().toISOString() : null,
+        })
         .eq('id', params.id)
-        .select('id, pagado, pagado_at')
+        .select('id, pagado, pagado_monto, pagado_at')
+        .single()
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json(data)
+    }
+
+    // Pago parcial: se queda saldado solo si cubre el monto entero
+    if (typeof body.pagado_monto === 'number') {
+      if (!Number.isFinite(body.pagado_monto) || body.pagado_monto < 0) {
+        return NextResponse.json({ error: 'Monto pagado inválido' }, { status: 400 })
+      }
+      const { data: g } = await db.from('gastos').select('monto').eq('id', params.id).single()
+      const puesto = Math.min(Math.round(body.pagado_monto), g?.monto ?? 0)
+      const saldado = puesto >= (g?.monto ?? 0) && puesto > 0
+      const { data, error } = await db
+        .from('gastos')
+        .update({ pagado_monto: puesto, pagado: saldado, pagado_at: saldado ? new Date().toISOString() : null })
+        .eq('id', params.id)
+        .select('id, pagado, pagado_monto, pagado_at')
         .single()
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
       return NextResponse.json(data)

@@ -11,6 +11,7 @@ type Pago = {
   monto: number
   descripcion?: string
   pagado?: boolean
+  pagado_monto?: number | null
   es_presupuesto?: boolean | null
   categoria_id?: string | null
   persona_id?: string | null
@@ -32,6 +33,8 @@ export default function PagosPage() {
   const [busca, setBusca] = useState('')
   const [editando, setEditando] = useState<string | null>(null)
   const [borrador, setBorrador] = useState('')
+  const [editParcial, setEditParcial] = useState<string | null>(null)
+  const [parcial, setParcial] = useState('')
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -47,13 +50,13 @@ export default function PagosPage() {
   async function alternar(p: Pago) {
     const valor = !p.pagado
     setGuardando(p.id)
-    setPagos(prev => prev.map(x => x.id === p.id ? { ...x, pagado: valor } : x))
+    setPagos(prev => prev.map(x => x.id === p.id ? { ...x, pagado: valor, pagado_monto: valor ? x.monto : 0 } : x))
     const res = await fetch(`/api/gastos/${p.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pagado: valor }),
     })
-    if (!res.ok) setPagos(prev => prev.map(x => x.id === p.id ? { ...x, pagado: !valor } : x))
+    if (!res.ok) setPagos(prev => prev.map(x => x.id === p.id ? { ...x, pagado: !valor, pagado_monto: p.pagado_monto ?? 0 } : x))
     setGuardando(null)
   }
 
@@ -70,6 +73,23 @@ export default function PagosPage() {
       body: JSON.stringify({ monto: valor }),
     })
     if (!res.ok) setPagos(prev => prev.map(x => x.id === p.id ? { ...x, monto: previo } : x))
+  }
+
+  // Pago parcial: queda saldado solo si cubre el monto entero.
+  async function guardarParcial(p: Pago) {
+    const valor = Math.min(parseInt(parcial.replace(/[^\d]/g, ''), 10) || 0, p.monto)
+    setEditParcial(null)
+    if (valor === (p.pagado_monto ?? 0)) return
+    const previo = { monto: p.pagado_monto ?? 0, pagado: !!p.pagado }
+    setPagos(prev => prev.map(x =>
+      x.id === p.id ? { ...x, pagado_monto: valor, pagado: valor >= x.monto && valor > 0 } : x))
+    const res = await fetch(`/api/gastos/${p.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pagado_monto: valor }),
+    })
+    if (!res.ok) setPagos(prev => prev.map(x =>
+      x.id === p.id ? { ...x, pagado_monto: previo.monto, pagado: previo.pagado } : x))
   }
 
   function mover(d: number) {
@@ -94,7 +114,7 @@ export default function PagosPage() {
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
   // Los "Aprox" son un techo: lo real que se gastó en su categoría los consume.
   const { consumo, total } = aplicarPresupuestos(enCuenta)
-  const pagado = enCuenta.filter(p => p.pagado).reduce((s, p) => s + p.monto, 0)
+  const pagado = enCuenta.reduce((s, p) => s + Math.min(p.pagado_monto ?? 0, p.monto), 0)
   const pendiente = total - pagado
   const pct = total > 0 ? (pagado / total) * 100 : 0
   const hoyISO = new Date().toISOString().split('T')[0]
@@ -177,6 +197,7 @@ export default function PagosPage() {
                 <th className="text-left font-medium px-3 py-2.5">Concepto</th>
                 <th className="text-left font-medium px-3 py-2.5 hidden sm:table-cell">Quién</th>
                 <th className="text-right font-medium px-3 py-2.5">Monto</th>
+                <th className="text-right font-medium px-3 py-2.5 w-28">Pagado de</th>
                 <th className="text-center font-medium px-3 py-2.5 w-20">Pagado</th>
               </tr>
             </thead>
@@ -240,6 +261,27 @@ export default function PagosPage() {
                           aria-label={`Editar monto de ${p.descripcion}`}
                           className={`tabular-nums font-semibold hover:underline decoration-dotted underline-offset-4 ${p.pagado ? 'line-through' : ''}`}>
                           {formatGsCompleto(p.monto)}
+                        </button>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      {editParcial === p.id ? (
+                        <input autoFocus inputMode="numeric" value={parcial}
+                          aria-label={`Cuánto pagaste de ${p.descripcion}`}
+                          onChange={e => setParcial(e.target.value)}
+                          onBlur={() => guardarParcial(p)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') guardarParcial(p)
+                            if (e.key === 'Escape') setEditParcial(null)
+                          }}
+                          className="input text-right tabular-nums py-1 w-24"/>
+                      ) : (
+                        <button
+                          onClick={() => { setEditParcial(p.id); setParcial(String(p.pagado_monto ?? 0)) }}
+                          aria-label={`Registrar pago parcial de ${p.descripcion}`}
+                          className="tabular-nums text-sm hover:underline decoration-dotted underline-offset-4"
+                          style={{ color: (p.pagado_monto ?? 0) > 0 ? 'var(--ok)' : 'var(--text-3)' }}>
+                          {formatGsCompleto(p.pagado_monto ?? 0)}
                         </button>
                       )}
                     </td>
