@@ -121,6 +121,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json(data)
     }
 
+    // Editar el monto desde la planilla de pagos
+    if (typeof body.monto === 'number') {
+      if (!Number.isFinite(body.monto) || body.monto < 0) {
+        return NextResponse.json({ error: 'Monto inválido' }, { status: 400 })
+      }
+      const { data, error } = await db
+        .from('gastos')
+        .update({ monto: Math.round(body.monto) })
+        .eq('id', params.id)
+        .select('id, monto')
+        .single()
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json(data)
+    }
+
     // Actualizar campos permitidos
     const { cuota_actual, cuotas_total, fecha_vencimiento, tipo_recurrencia } = body
     const { data, error } = await db

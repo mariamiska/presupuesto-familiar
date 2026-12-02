@@ -30,6 +30,8 @@ export default function PagosPage() {
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState<string | null>(null)
   const [busca, setBusca] = useState('')
+  const [editando, setEditando] = useState<string | null>(null)
+  const [borrador, setBorrador] = useState('')
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -53,6 +55,21 @@ export default function PagosPage() {
     })
     if (!res.ok) setPagos(prev => prev.map(x => x.id === p.id ? { ...x, pagado: !valor } : x))
     setGuardando(null)
+  }
+
+  // El monto se edita en la fila y se guarda en el gasto: sólo cambia ese mes.
+  async function guardarMonto(p: Pago) {
+    const valor = parseInt(borrador.replace(/[^\d]/g, ''), 10)
+    setEditando(null)
+    if (!Number.isFinite(valor) || valor < 0 || valor === p.monto) return
+    const previo = p.monto
+    setPagos(prev => prev.map(x => x.id === p.id ? { ...x, monto: valor } : x))
+    const res = await fetch(`/api/gastos/${p.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ monto: valor }),
+    })
+    if (!res.ok) setPagos(prev => prev.map(x => x.id === p.id ? { ...x, monto: previo } : x))
   }
 
   function mover(d: number) {
@@ -206,8 +223,25 @@ export default function PagosPage() {
                       style={{ color: p.personas?.color ?? 'var(--text-3)' }}>
                       {p.personas?.nombre}
                     </td>
-                    <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${p.pagado ? 'line-through' : ''}`}>
-                      {formatGsCompleto(p.monto)}
+                    <td className="px-3 py-2.5 text-right">
+                      {editando === p.id ? (
+                        <input autoFocus inputMode="numeric" value={borrador}
+                          aria-label={`Monto de ${p.descripcion}`}
+                          onChange={e => setBorrador(e.target.value)}
+                          onBlur={() => guardarMonto(p)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') guardarMonto(p)
+                            if (e.key === 'Escape') setEditando(null)
+                          }}
+                          className="input text-right tabular-nums py-1 w-28"/>
+                      ) : (
+                        <button
+                          onClick={() => { setEditando(p.id); setBorrador(String(p.monto)) }}
+                          aria-label={`Editar monto de ${p.descripcion}`}
+                          className={`tabular-nums font-semibold hover:underline decoration-dotted underline-offset-4 ${p.pagado ? 'line-through' : ''}`}>
+                          {formatGsCompleto(p.monto)}
+                        </button>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <button onClick={() => alternar(p)} disabled={guardando === p.id}
