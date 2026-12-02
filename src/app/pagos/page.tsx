@@ -66,6 +66,9 @@ export default function PagosPage() {
   const pendiente = total - pagado
   const pct = total > 0 ? (pagado / total) * 100 : 0
   const hoyISO = new Date().toISOString().split('T')[0]
+  const nPagados = pagos.filter(p => p.pagado).length
+  const nFaltan = pagos.length - nPagados
+  const nVencidos = pagos.filter(p => !p.pagado && !p.es_presupuesto && p.fecha < hoyISO).length
 
   return (
     <div className="space-y-4 max-w-4xl">
@@ -86,15 +89,20 @@ export default function PagosPage() {
           <div>
             <p className="text-xs text-[var(--text-3)]">Total del mes</p>
             <p className="text-lg font-bold">{formatGsCompleto(total)}</p>
+            <p className="text-xs text-[var(--text-3)] mt-0.5">{pagos.length} pagos</p>
           </div>
           <div>
             <p className="text-xs text-[var(--text-3)]">Pagado</p>
             <p className="text-lg font-bold" style={{ color: 'var(--ok)' }}>{formatGsCompleto(pagado)}</p>
+            <p className="text-xs text-[var(--text-3)] mt-0.5">{nPagados} {nPagados === 1 ? 'pago' : 'pagos'}</p>
           </div>
           <div>
             <p className="text-xs text-[var(--text-3)]">Falta pagar</p>
             <p className="text-lg font-bold" style={{ color: pendiente > 0 ? 'var(--bad)' : 'var(--ok)' }}>
               {formatGsCompleto(pendiente)}
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: nVencidos > 0 ? 'var(--bad)' : 'var(--text-3)' }}>
+              {nFaltan} {nFaltan === 1 ? 'pago' : 'pagos'}{nVencidos > 0 ? ` · ${nVencidos} vencido${nVencidos === 1 ? '' : 's'}` : ''}
             </p>
           </div>
         </div>
@@ -103,7 +111,7 @@ export default function PagosPage() {
             style={{ width: `${pct}%`, background: 'var(--ok)' }}/>
         </div>
         <p className="text-xs text-[var(--text-3)] text-center">
-          {pagos.filter(p => p.pagado).length} de {pagos.length} pagos · {pct.toFixed(0)}%
+          {nPagados} de {pagos.length} pagos · {pct.toFixed(0)}%
         </p>
       </div>
 
