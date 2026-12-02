@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase'
+import { crearGastosRecurrentes } from '@/lib/recurrentes'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
         nota: nota ?? '',
         fuente,
         tipo_recurrencia,
+        meses: body.meses ? parseInt(body.meses) : undefined,
       })
 
       const { data, error } = await db.from('gastos').insert(gastos).select().order('fecha', { ascending: true })
@@ -158,35 +160,4 @@ export async function POST(req: NextRequest) {
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Error interno' }, { status: 500 })
   }
-}
-
-function crearGastosRecurrentes({
-  fechaBase, persona_id, descripcion, categoria_id, tarjeta_id, monto, nota, fuente, tipo_recurrencia,
-}: {
-  fechaBase: string
-  persona_id: string
-  descripcion: string
-  categoria_id: string
-  tarjeta_id?: string | null
-  monto: number
-  nota: string
-  fuente: string
-  tipo_recurrencia: 'suscripcion' | 'fijo'
-}) {
-  const suscripcion_id = crypto.randomUUID()
-  const [anio, mesInicio, dia] = fechaBase.split('-').map(Number)
-
-  return Array.from({ length: 13 - mesInicio }, (_, i) => ({
-    fecha: `${anio}-${String(mesInicio + i).padStart(2, '0')}-${String(dia).padStart(2, '0')}`,
-    descripcion,
-    categoria_id,
-    tarjeta_id: tarjeta_id || null,
-    persona_id,
-    monto,
-    nota,
-    fuente,
-    pendiente_confirmacion: false,
-    tipo_recurrencia,
-    suscripcion_id,
-  }))
 }

@@ -61,6 +61,7 @@ export default function GastosPage() {
   const [nota, setNota] = useState('')
   const [tipoRecurrencia, setTipoRecurrencia] = useState<TipoRecurrencia>(null)
   const [cuotasTotal, setCuotasTotal] = useState('1')
+  const [mesesRepetir, setMesesRepetir] = useState('')
   const [fechaVenc, setFechaVenc] = useState('')
 
   const [mesSeleccionado, setMesSeleccionado] = useState(mesActual)
@@ -135,7 +136,7 @@ export default function GastosPage() {
   function resetForm() {
     setMonto(''); setNota(''); setPersona('')
     setDescripcion(''); setCategoriaId(''); setTarjetaId(''); setTipoRecurrencia(null)
-    setCuotasTotal('1'); setFechaVenc(''); setMasOpciones(false)
+    setCuotasTotal('1'); setFechaVenc(''); setMasOpciones(false); setMesesRepetir('')
   }
 
   // Carga rápida: una línea dictada ("150000 nafta augusto") llena el formulario.
@@ -184,6 +185,7 @@ export default function GastosPage() {
       body: JSON.stringify({
         fecha, persona_nombre: persona, descripcion, categoria_id: categoriaId, tarjeta_id: tarjetaId || null,
         monto: montoNum, nota, fuente: 'manual', tipo_recurrencia: tipoRecurrencia,
+        meses: tipoRecurrencia && mesesRepetir ? mesesRepetir : null,
         cuotas_total: cuotasTotal && parseInt(cuotasTotal) > 1 ? cuotasTotal : null,
         fecha_vencimiento: fechaVenc || null,
         es_pago_tarjeta: esPagoTarjetaLocal,
@@ -548,6 +550,16 @@ export default function GastosPage() {
                   </button>
                 ))}
               </div>
+              {tipoRecurrencia && (
+                <div className="mt-2">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                    Repetir cuántos meses (vacío = hasta diciembre)
+                  </label>
+                  <input type="number" inputMode="numeric" min="1" max="120" value={mesesRepetir}
+                    onChange={e => setMesesRepetir(e.target.value)} placeholder="12"
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"/>
+                </div>
+              )}
             </div>
 
             {(tarjetaId || categoriaSeleccionada?.nombre === 'Deudas') && !esPagoTarjeta && (

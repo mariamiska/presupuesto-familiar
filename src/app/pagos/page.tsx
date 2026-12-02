@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2, Search, ListChecks } from 'lucide-react'
+import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2, Search, ListChecks, Trash2 } from 'lucide-react'
 import { MESES, formatGsCompleto } from '@/lib/supabase'
 import { aplicarPresupuestos } from '@/lib/presupuesto'
 
@@ -36,6 +36,7 @@ export default function PagosPage() {
   const [editParcial, setEditParcial] = useState<string | null>(null)
   const [parcial, setParcial] = useState('')
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null)
+  const [confirmaBorrar, setConfirmaBorrar] = useState(false)
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -109,6 +110,20 @@ export default function PagosPage() {
     if (res.some(r => !r.ok)) setPagos(antes)
     setGuardando(null)
     setSeleccion(new Set())
+  }
+
+  // Borrar los elegidos. Optimista con rollback, igual que marcarSeleccion.
+  async function borrarSeleccion() {
+    const ids = Array.from(seleccion ?? [])
+    if (!ids.length) return
+    setGuardando('varios')
+    const antes = pagos
+    setPagos(prev => prev.filter(x => !ids.includes(x.id)))
+    const res = await Promise.all(ids.map(id => fetch(`/api/gastos/${id}`, { method: 'DELETE' })))
+    if (res.some(r => !r.ok)) setPagos(antes)
+    setGuardando(null)
+    setSeleccion(new Set())
+    setConfirmaBorrar(false)
   }
 
   function alternarSel(id: string) {
@@ -351,6 +366,12 @@ export default function PagosPage() {
             <span className="text-[var(--text-3)]">{seleccion.size} elegidos</span>
           </div>
           <div className="flex gap-2">
+            <button onClick={() => confirmaBorrar ? borrarSeleccion() : setConfirmaBorrar(true)}
+              onBlur={() => setConfirmaBorrar(false)}
+              disabled={!seleccion.size || guardando === 'varios'}
+              className="btn btn-ghost" style={{ color: 'var(--bad)' }}>
+              <Trash2 size={16}/>{confirmaBorrar ? `Sí, borrar ${seleccion.size}` : 'Eliminar'}
+            </button>
             <button onClick={() => marcarSeleccion(false)} disabled={!seleccion.size || guardando === 'varios'}
               className="btn btn-ghost">Desmarcar</button>
             <button onClick={() => marcarSeleccion(true)} disabled={!seleccion.size || guardando === 'varios'}
