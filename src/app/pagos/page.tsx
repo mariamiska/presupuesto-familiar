@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { MESES, formatGsCompleto } from '@/lib/supabase'
+import { aplicarPresupuestos } from '@/lib/presupuesto'
 
 type Pago = {
   id: string
@@ -10,6 +11,9 @@ type Pago = {
   monto: number
   descripcion?: string
   pagado?: boolean
+  es_presupuesto?: boolean | null
+  categoria_id?: string | null
+  persona_id?: string | null
   cuota_num?: number | null
   cuotas_total?: number | null
   personas?: { nombre: string; color: string }
@@ -56,7 +60,8 @@ export default function PagosPage() {
   }
 
   const orden = [...pagos].sort((a, b) => a.fecha.localeCompare(b.fecha))
-  const total = pagos.reduce((s, p) => s + p.monto, 0)
+  // Los "Aprox" son un techo: lo real que se gastó en su categoría los consume.
+  const { consumo, total } = aplicarPresupuestos(pagos)
   const pagado = pagos.filter(p => p.pagado).reduce((s, p) => s + p.monto, 0)
   const pendiente = total - pagado
   const pct = total > 0 ? (pagado / total) * 100 : 0
@@ -137,9 +142,27 @@ export default function PagosPage() {
                           {p.cuota_num}/{p.cuotas_total}
                         </span>
                       ) : null}
-                      {vencido && (
+                      {vencido && !p.es_presupuesto && (
                         <span className="text-xs ml-1.5 font-semibold" style={{ color: 'var(--bad)' }}>vencido</span>
                       )}
+                      {p.es_presupuesto && (() => {
+                        const usado = consumo.get(p.id) ?? 0
+                        const excedido = usado > p.monto
+                        return (
+                          <div className="mt-1 max-w-[220px]">
+                            <div className="h-1.5 bg-[var(--border-soft)] rounded-full overflow-hidden">
+                              <div className="h-full rounded-full"
+                                style={{ width: `${Math.min(100, (usado / p.monto) * 100)}%`,
+                                  background: excedido ? 'var(--bad)' : 'var(--ok)' }}/>
+                            </div>
+                            <p className="text-xs mt-0.5" style={{ color: excedido ? 'var(--bad)' : 'var(--text-3)' }}>
+                              {excedido
+                                ? `te pasaste ${formatGsCompleto(usado - p.monto)}`
+                                : `gastaste ${formatGsCompleto(usado)} · te queda ${formatGsCompleto(p.monto - usado)}`}
+                            </p>
+                          </div>
+                        )
+                      })()}
                     </td>
                     <td className="px-3 py-2.5 hidden sm:table-cell text-xs"
                       style={{ color: p.personas?.color ?? 'var(--text-3)' }}>
