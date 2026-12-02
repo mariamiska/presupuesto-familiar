@@ -37,6 +37,7 @@ export default function PagosPage() {
   const [parcial, setParcial] = useState('')
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null)
   const [confirmaBorrar, setConfirmaBorrar] = useState(false)
+  const [confirmaFila, setConfirmaFila] = useState<string | null>(null)
   const [tarjetas, setTarjetas] = useState<{ id: string; nombre: string; banco: string }[]>([])
 
   useEffect(() => {
@@ -143,6 +144,16 @@ export default function PagosPage() {
     setGuardando(null)
     setSeleccion(new Set())
     setConfirmaBorrar(false)
+  }
+
+  async function borrarUno(p: Pago) {
+    setGuardando(p.id)
+    const antes = pagos
+    setPagos(prev => prev.filter(x => x.id !== p.id))
+    const res = await fetch(`/api/gastos/${p.id}`, { method: 'DELETE' })
+    if (!res.ok) setPagos(antes)
+    setGuardando(null)
+    setConfirmaFila(null)
   }
 
   function alternarSel(id: string) {
@@ -265,6 +276,7 @@ export default function PagosPage() {
                 <th className="text-right font-medium px-3 py-2.5">Monto</th>
                 <th className="text-right font-medium px-3 py-2.5 w-28">Pagado de</th>
                 <th className="text-center font-medium px-3 py-2.5 w-20">Pagado</th>
+                <th className="px-2 py-2.5 w-10"><span className="sr-only">Eliminar</span></th>
               </tr>
             </thead>
             <tbody>
@@ -366,6 +378,21 @@ export default function PagosPage() {
                         {p.pagado
                           ? <CheckCircle2 size={22} style={{ color: 'var(--ok)' }}/>
                           : <Circle size={22} className="text-[var(--text-3)]"/>}
+                      </button>
+                    </td>
+                    <td className="px-2 py-2.5 text-center">
+                      <button
+                        onClick={() => confirmaFila === p.id ? borrarUno(p) : setConfirmaFila(p.id)}
+                        onBlur={() => setConfirmaFila(f => f === p.id ? null : f)}
+                        disabled={guardando === p.id}
+                        aria-label={confirmaFila === p.id
+                          ? `Confirmar eliminar ${p.descripcion ?? 'gasto'}`
+                          : `Eliminar ${p.descripcion ?? 'gasto'}`}
+                        className="p-1 rounded-lg disabled:opacity-40 active:scale-90 transition-transform"
+                        style={confirmaFila === p.id
+                          ? { color: '#fff', background: 'var(--bad)' }
+                          : { color: 'var(--text-3)' }}>
+                        <Trash2 size={16}/>
                       </button>
                     </td>
                   </tr>
