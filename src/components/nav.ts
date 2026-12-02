@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, PlusCircle, Calculator, TrendingDown,
-  FileText, Upload, BarChart2, Repeat2, CreditCard, ListChecks,
+  FileText, Upload, BarChart2, Repeat2, CreditCard, ListChecks, ClipboardPaste,
 } from 'lucide-react'
 
 /**
@@ -14,6 +14,7 @@ export const grupos = [
   ]},
   { label: 'Cargar', icon: PlusCircle, items: [
     { href: '/gastos',      label: 'Gastos',      icon: PlusCircle },
+    { href: '/extracto',    label: 'Extracto',    icon: ClipboardPaste },
     { href: '/facturas',    label: 'Factura',     icon: Upload },
     { href: '/importar',    label: 'Importar',    icon: FileText },
   ]},
