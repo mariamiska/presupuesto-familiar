@@ -37,6 +37,25 @@ export default function PagosPage() {
   const [parcial, setParcial] = useState('')
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null)
   const [confirmaBorrar, setConfirmaBorrar] = useState(false)
+  const [tarjetas, setTarjetas] = useState<{ id: string; nombre: string; banco: string }[]>([])
+
+  useEffect(() => {
+    fetch('/api/tarjetas').then(r => r.json())
+      .then(d => setTarjetas(Array.isArray(d) ? d : []))
+      .catch(() => {})
+  }, [])
+
+  // Reasignar la tarjeta de un gasto. El endpoint ya propaga a todo el grupo recurrente.
+  async function cambiarTarjeta(p: Pago, tarjeta_id: string) {
+    setGuardando(p.id)
+    const res = await fetch(`/api/gastos/${p.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'actualizar_tarjeta', tarjeta_id: tarjeta_id || null }),
+    })
+    setGuardando(null)
+    if (res.ok) cargar()
+  }
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -402,9 +421,15 @@ export default function PagosPage() {
                     <span className="text-xs text-[var(--text-3)] ml-1.5">{p.cuota_num}/{p.cuotas_total}</span>
                   ) : null}
                 </span>
-                <span className="text-xs text-[var(--text-3)] whitespace-nowrap">
-                  {p.tarjetas?.banco} {p.tarjetas?.nombre}
-                </span>
+                <select value={p.tarjeta_id ?? ''} disabled={guardando === p.id}
+                  onChange={e => cambiarTarjeta(p, e.target.value)}
+                  aria-label={`Tarjeta de ${p.descripcion ?? 'este gasto'}`}
+                  className="input text-xs py-1 px-2 w-auto max-w-[11rem] text-[var(--text-3)]">
+                  <option value="">Sin tarjeta (sale de la cuenta)</option>
+                  {tarjetas.map(t => (
+                    <option key={t.id} value={t.id}>{t.banco} {t.nombre}</option>
+                  ))}
+                </select>
                 <span className="tabular-nums whitespace-nowrap">{formatGsCompleto(p.monto)}</span>
               </li>
             ))}
