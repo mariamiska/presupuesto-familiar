@@ -4,6 +4,7 @@ import React from 'react'
 import { TrendingUp, TrendingDown, Minus, AlertCircle, Bell, ArrowDownCircle, ArrowUpCircle, Wallet, CreditCard } from 'lucide-react'
 import { supabaseAdmin, MESES, formatGs, formatGsCompleto } from '@/lib/supabase'
 import { BarChart } from '@/components/BarChart'
+import { disponible, COLCHON } from '@/lib/disponible'
 
 function semaforoColor(pct: number) {
   if (pct >= 5) return { label: '✓ Meta cumplida', text: 'text-emerald-700', bg: 'bg-emerald-500' }
@@ -83,7 +84,8 @@ export default async function Dashboard({ searchParams }: { searchParams?: { mes
     { data: deudasActivas },
   ] = await Promise.all([
     db.from('ingresos').select('*').eq('mes', MES_ACTUAL).eq('anio', ANIO_ACTUAL),
-    db.from('gastos').select('monto, fecha, persona_id, personas(nombre, color)')
+    db.from('gastos')
+      .select('monto, fecha, persona_id, pagado_monto, tarjeta_id, personas(nombre, color), categorias(nombre)')
       .gte('fecha', primerDia(ANIO_ACTUAL, MES_ACTUAL))
       .lte('fecha', ultimoDia(ANIO_ACTUAL, MES_ACTUAL))
       .not('excluir_resumen', 'is', true),
@@ -164,8 +166,52 @@ export default async function Dashboard({ searchParams }: { searchParams?: { mes
 
   const hoy = new Date()
 
+  // Lo que queda para gastar este mes sin tocar el colchón.
+  const disp = disponible(
+    (ingresosData ?? []) as { monto: number; es_prestamo?: boolean | null }[],
+    (gastosData ?? []) as unknown as Parameters<typeof disponible>[1],
+  )
+  const proximo = (vencimientos ?? [])[0] as
+    { fecha_vencimiento: string; monto: number; descripcion?: string } | undefined
+
   return (
     <div className="space-y-6">
+      {esHoy && (
+        <div className="card-pad text-center">
+          <p className="text-sm text-[var(--text-3)]">Te queda para gastar este mes</p>
+          <p className="text-4xl md:text-5xl font-bold tabular-nums my-1.5"
+            style={{ color: disp.libre >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+            {formatGsCompleto(disp.libre)}
+          </p>
+          <p className="text-xs text-[var(--text-3)]">
+            {disp.libre >= 0
+              ? `después de pagar todo y dejar ${formatGs(COLCHON)} de colchón`
+              : `te faltan ${formatGsCompleto(-disp.libre)} para cubrir el mes sin tocar el colchón`}
+          </p>
+          <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-[var(--border-soft)] text-sm">
+            <div>
+              <p className="text-xs text-[var(--text-3)]">Falta pagar</p>
+              <p className="font-bold tabular-nums">{formatGsCompleto(disp.falta)}</p>
+              <p className="text-xs text-[var(--text-3)]">
+                {disp.pagosPendientes} {disp.pagosPendientes === 1 ? 'pago' : 'pagos'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[var(--text-3)]">Próximo vencimiento</p>
+              {proximo ? (
+                <>
+                  <p className="font-bold tabular-nums">{formatGsCompleto(proximo.monto)}</p>
+                  <p className="text-xs text-[var(--text-3)]">
+                    {proximo.descripcion} · {proximo.fecha_vencimiento.slice(8, 10)}/{proximo.fecha_vencimiento.slice(5, 7)}
+                  </p>
+                </>
+              ) : (
+                <p className="font-bold text-[var(--text-3)]">—</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <NavMes mes={MES_ACTUAL} anio={ANIO_ACTUAL} esHoy={esHoy} />
         {!sinDatos && (
