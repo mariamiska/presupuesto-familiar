@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { CheckCircle2, Circle, ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react'
 import { MESES, formatGsCompleto } from '@/lib/supabase'
 import { aplicarPresupuestos } from '@/lib/presupuesto'
 
@@ -27,6 +27,7 @@ export default function PagosPage() {
   const [pagos, setPagos] = useState<Pago[]>([])
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState<string | null>(null)
+  const [busca, setBusca] = useState('')
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -59,7 +60,11 @@ export default function PagosPage() {
     else setMes(m)
   }
 
-  const orden = [...pagos].sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const sinTildes = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const q = sinTildes(busca.trim())
+  const orden = [...pagos]
+    .filter(p => !q || sinTildes(`${p.descripcion ?? ''} ${p.personas?.nombre ?? ''}`).includes(q))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
   // Los "Aprox" son un techo: lo real que se gastó en su categoría los consume.
   const { consumo, total } = aplicarPresupuestos(pagos)
   const pagado = pagos.filter(p => p.pagado).reduce((s, p) => s + p.monto, 0)
@@ -115,13 +120,27 @@ export default function PagosPage() {
         </p>
       </div>
 
+      <div className="relative">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)] pointer-events-none"/>
+        <input value={busca} onChange={e => setBusca(e.target.value)} type="search"
+          placeholder="Buscar un pago o una persona" aria-label="Buscar pago"
+          className="input pl-9"/>
+        {q && (
+          <p className="text-xs text-[var(--text-3)] mt-1.5 px-1">
+            {orden.length} de {pagos.length} pagos · {formatGsCompleto(orden.reduce((s, p) => s + p.monto, 0))}
+          </p>
+        )}
+      </div>
+
       <div className="card overflow-hidden">
         {cargando ? (
           <div className="p-8 text-center text-[var(--text-3)]">
             <Loader2 className="animate-spin mx-auto" size={20}/>
           </div>
         ) : orden.length === 0 ? (
-          <p className="p-8 text-center text-[var(--text-3)] text-sm">Sin pagos cargados para este mes.</p>
+          <p className="p-8 text-center text-[var(--text-3)] text-sm">
+            {q ? `Ningún pago coincide con "${busca}".` : 'Sin pagos cargados para este mes.'}
+          </p>
         ) : (
           <table className="w-full text-sm">
             <thead>
