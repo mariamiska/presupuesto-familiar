@@ -3,11 +3,23 @@ import { createClient } from '@supabase/supabase-js'
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// En Supabase la API REST cuelga de /rest/v1. Un PostgREST propio (servidor Merida)
+// sirve las tablas en la raíz, así que le sacamos ese prefijo.
+const esSupabase = /supabase\.(co|in)/.test(supabaseUrl)
+export function rutaPostgrest(url: string) {
+  return esSupabase ? url : url.replace(/^(https?:\/\/[^/]+)\/rest\/v1\//, '$1/')
+}
+
+const traer = (url: RequestInfo | URL, options?: RequestInit) =>
+  fetch(rutaPostgrest(String(url)), { ...options, cache: 'no-store' })
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: traer },
+})
 
 export function supabaseAdmin() {
   return createClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    global: { fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' }) },
+    global: { fetch: traer },
   })
 }
 
