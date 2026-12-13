@@ -55,3 +55,6 @@ Respondé SOLO con JSON válido, sin texto adicional:
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
   }
 }
+
+// Toca la base en cada request: nunca se prerenderiza en el build.
+export const dynamic = 'force-dynamic'

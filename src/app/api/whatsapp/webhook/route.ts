@@ -280,3 +280,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Error interno' }, { status: 500 })
   }
 }
+
+// Toca la base en cada request: nunca se prerenderiza en el build.
+export const dynamic = 'force-dynamic'

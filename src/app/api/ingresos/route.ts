@@ -21,3 +21,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ total, prestamos })
 }
+
+// Toca la base en cada request: nunca se prerenderiza en el build.
+export const dynamic = 'force-dynamic'

@@ -37,3 +37,6 @@ export async function POST() {
 
   return NextResponse.json({ ok: true, sincronizadas: updates.length })
 }
+
+// Toca la base en cada request: nunca se prerenderiza en el build.
+export const dynamic = 'force-dynamic'
