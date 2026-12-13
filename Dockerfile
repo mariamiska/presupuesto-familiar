@@ -2,7 +2,8 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+# npm ci falla: el lock se genera en macOS y faltan los opcionales de linux.
+RUN npm install --no-audit --no-fund
 COPY . .
 # Next necesita las NEXT_PUBLIC_* en tiempo de build porque quedan dentro del bundle del cliente.
 ARG NEXT_PUBLIC_SUPABASE_URL
