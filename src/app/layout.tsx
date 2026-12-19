@@ -4,6 +4,8 @@ import './globals.css'
 import Sidebar from '@/components/Sidebar'
 import CargaRapida from '@/components/CargaRapida'
 import SubNav from '@/components/SubNav'
+import Link from 'next/link'
+import { MessageCircle } from 'lucide-react'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -31,6 +33,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <SubNav />
             {children}
           </main>
+          {/* Preguntar está a un toque desde cualquier pantalla, arriba del botón de cargar. */}
+          <Link href="/chat" aria-label="Preguntarle a la app"
+            className="fixed right-4 bottom-44 md:bottom-24 z-40 w-12 h-12 rounded-full shadow-lg
+                       flex items-center justify-center bg-white text-[var(--brand)]
+                       border border-[var(--border)] active:scale-95 transition-transform">
+            <MessageCircle size={22}/>
+          </Link>
           <CargaRapida />
         </div>
       </body>
