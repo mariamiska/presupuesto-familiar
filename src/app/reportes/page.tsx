@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic'
 
-import { supabaseAdmin, MESES, formatGs, formatGsCompleto } from '@/lib/supabase'
+import { supabaseAdmin, MESES, formatGs, formatGsCompleto, aniosElegibles } from '@/lib/supabase'
 import { CategoryChart } from '@/components/CategoryChart'
 import ReportesNav from './ReportesNav'
 
@@ -11,7 +11,7 @@ export default async function ReportesPage({
 }) {
   const ANIO_ACTUAL = new Date().getFullYear()
   const ANIO = parseInt(searchParams.anio ?? '') || ANIO_ACTUAL
-  const ANIOS = [ANIO_ACTUAL, ANIO_ACTUAL - 1, ANIO_ACTUAL - 2]
+  const ANIOS = aniosElegibles(ANIO_ACTUAL)
 
   const db = supabaseAdmin()
   const [

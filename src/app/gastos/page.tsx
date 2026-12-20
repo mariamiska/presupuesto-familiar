@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { parseGasto } from '@/lib/parse-gasto'
 import { Plus, CheckCircle, Loader2, X, CreditCard, Trash2, Download, Search, Repeat2, XCircle } from 'lucide-react'
-import { MESES, formatGsCompleto } from '@/lib/supabase'
+import { MESES, formatGsCompleto, aniosElegibles } from '@/lib/supabase'
 
 type Persona = { id: string; nombre: string; color: string }
 type Categoria = { id: string; nombre: string; icono: string; color: string }
@@ -661,7 +661,7 @@ export default function GastosPage() {
               </select>
               <select value={anioSeleccionado} onChange={e => setAnioSeleccionado(parseInt(e.target.value))}
                 className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none">
-                {[anioActual, anioActual - 1, anioActual - 2].map(a => <option key={a} value={a}>{a}</option>)}
+                {aniosElegibles(anioActual).map(a => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
           </div>

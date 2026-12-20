@@ -100,6 +100,11 @@ export type Tarjeta = {
   personas?: { nombre: string; color: string }
 }
 
+// Años que se pueden elegir: el que viene (el plan de pagos ya llega hasta ahí)
+// y los tres anteriores.
+export const aniosElegibles = (hoy = new Date().getFullYear()) =>
+  [hoy + 1, hoy, hoy - 1, hoy - 2]
+
 export const MESES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
   'Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'
